@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<configuration>
+	<appSettings>
+
+		<!-- Credenciales ODBC -->
+		<add key="connector" value="{HDBODBC}"/>
+		<add key="userbase"  value="USER_DB"/>
+		<add key="passbase"  value="PASS_DB"/>
+		<add key="server09"  value="serverhana:30015"/>
+		<add key="server10"  value="SGC-SV010:30013"/>
+		<add key="database"  value="DATABASE_NAME"/>
+		<add key="usersap"   value="USER_SAP"/>
+		<add key="passsap"   value="PASS_SAP"/>
+
+		<!-- Crystal Reports-->
+		<add key="rptpath" value="C:\STAR\IntegracionMailer\"/>
+		<add key="rptname" value="Factura ND NC de Venta con Resumen.rpt"/>
+
+		<!-- Log -->
+		<add key="logpath" value="C:\STAR\IntegracionMailer\Log\"/>
+
+		<!-- Carpeta archivos Excel y PDF "C:\Automata\"/>-->
+		<add key="xlspath" value="C:\STAR\IntegracionMailer\Generados\"/>
+
+		<!-- Frecuencia Timer (5 min= 300.000 milisegundos) -->
+		<add key="frec" value="300000"/>
+
+		<!-- Programar Días -->
+		<add key="Monday" value="Y"/>
+		<add key="Tuesday" value="Y"/>
+		<add key="Wednesday" value="Y"/>
+		<add key="Thursday" value="Y"/>
+		<add key="Friday" value="Y"/>
+		<add key="Saturday" value="Y"/>
+		<add key="Sunday" value="N"/>
+		
+		<!-- Programar Horario -->
+		<add key="desde" value="08:00:00.0000000"/>
+		<add key="hasta" value="08:59:59.0000000"/>
+
+		<!-- Correo -->
+		<add key="mailfrom" value="remitente@dominio.com"/>
+		<add key="mailpass" value="APP_PASSWORD"/>
+		
+		<add key="mailto" value=""/>
+		<add key="mailcc" value=""/>
+	    <add key="asunto" value=""/>
+		<add key="cuerpo" value="Estimado, enviamos documentación adjunta.&#13;&#10;Saludos. "/>
+
+	</appSettings>
+
+	<startup useLegacyV2RuntimeActivationPolicy="true"> 
+        <supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8" />
+    </startup>
+</configuration>

@@ -1,0 +1,14 @@
+Credenciales:
+-----------------------------------------------------
+Mail: comprobantes@indusplast.com
+App Pass: ""
+Support Center: https://help.emailsrvr.com/dashboard/
+SMTP Server (SSL)   secure.emailsrvr.com Port: 465 
+SMTP Server (NON SSL) smpt.emailsrvr.com Port: 587
+
+Para verificar mails enviados:
+-----------------------------------------------------
+URL: webmail.emailsrvr.com 
+Mail:  comprobantes@indusplast.com
+Clave: Comprobantes2023@
+

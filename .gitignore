@@ -1,0 +1,13 @@
+# Compilación y Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Dependencias (Binarios Pesados)
+Librerias_CR/
+
+# Archivos de Configuración Sensibles
+IntegracionMailer/App.config
+App.config

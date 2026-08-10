@@ -1,0 +1,16 @@
+# Reglas de Proyecto: IntegracionMailer
+
+1. **Uso de Memoria (Memory Banks):**  
+   Este proyecto contiene su contexto principal dentro de la carpeta `memory_banks/`. Siempre que te unas a una sesión de este proyecto, revisa `activeContext.md`, `productContext.md`, `systemPatterns.md` y `techContext.md` para entender los últimos cambios, requerimientos funcionales y técnicos.
+
+2. **Convenciones de Base de Datos (SAP HANA):**  
+   SAP HANA es estrictamente "Case-Sensitive" al tratar con nombres de columnas dentro de comillas dobles. Cualquier consulta SQL generada en C# (OdbcCommand) que apunte a `ST_TBL_MAILER` o cualquier otra tabla debe encapsular las columnas exactamente como fueron creadas (Ej: `"Enviado"`, `"Asunto"`, `"Cuerpo"`, `"Observaciones"`).
+
+3. **Arquitectura Dual (Servicio / Consola):**  
+   El proyecto hereda de `ServiceBase` para posibilitar su instalación como un Servicio de Windows tradicional. No obstante, por requerimientos operativos, actualmente se despliega como una Aplicación de Consola (`OutputType: Exe`) orquestada mediante un archivo `.bat` o Programador de Tareas. Nunca elimines por completo los métodos base del servicio (`OnStart`, `timer_Elapsed`); mantenlos comentados o aislados para facilitar una regresión sencilla en el futuro.
+
+4. **Reglas de Normalización de Correos:**  
+   Los correos destinatarios siempre deben procesarse a través del método `NormalizarCorreo` de la clase `Mailer` (quitar espacios, acentos, mayúsculas) ya que las cadenas de SAP B1 suelen venir con imperfecciones de tipeo de los usuarios finales.
+
+5. **Manejo de Errores y Logs:**
+   Toda ejecución individual debe ir envuelta en un bloque try-catch. Si la exportación (Crystal Reports) o el envío (SMTP) fallan, el estado en la columna `"Enviado"` debe setearse en `'E'` y el error debe ser escrito de manera abreviada en `"Observaciones"`, asegurando de no romper la continuidad del ciclo sobre otros registros.

@@ -1,0 +1,17 @@
+CREATE COLUMN TABLE "ST_TBL_MAILER" (
+    "ID" INTEGER NOT NULL,
+    "InsertDate" DATE,
+    "InsertTime" TIME,
+    "DocEntry" INTEGER,
+    "ObjType" NVARCHAR(20),
+    "DocNum" INTEGER,
+    "CardCode" NVARCHAR(20),
+    "CardName" NVARCHAR(254),
+    "MailTo" NVARCHAR(254),
+    "Asunto" NVARCHAR(254),
+    "Cuerpo" NCLOB,
+    "FileName" NVARCHAR(254),
+    "Enviado" CHAR(1) DEFAULT 'N',
+    "Observaciones" NVARCHAR(254),
+    PRIMARY KEY ("ID")
+);

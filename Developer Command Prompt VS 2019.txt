@@ -1,0 +1,12 @@
+Instalar Servicio desde cmd Developer
+1.Ir a carpeta: cd "C:\STAR\Autómata Excel\AutomatonExcel\AutomatonExcel\bin\Release"
+2.Desinstalar : installutil /u AutomatonExcel.exe
+3.Instalar    : installutil AutomatonExcel.exe
+
+Reiniciar Servicio desde cmd
+1.Detener Servicio: net stop AutomatonExcel
+2.Iniciar Servicio: net start AutomatonExcel
+
+
+
+

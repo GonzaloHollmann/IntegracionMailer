@@ -1,0 +1,10 @@
+
+**** Log file opened at 2024-04-25 16:45:40.329313 UTC-03:00 (Hora estándar de Argentina), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 7, Compiled on Sep 19 2020 01:34:20
+ CPIC library: 753.2020.09.14 version 3, NI library: 40, Kernel Release: 753 Patch Level 711
+ Current working directory: C:\STAR\Autómata Excel, Program: crw64
+ Hardware: PC with Windows NT 4x AMD64 Level 6 (Mod 85 Step 4), Operating_system: Windows NT 10.0
+ Hostname: SERVERSAP, IP address: 192.168.5.16, IPv6 address: fe80::b09b:2648:5028:405d
+
+2024-04-25 16:45:40.329859 [38372] >> Info entry
+	Did not find config file C:\STAR\Autómata Excel\sapnwrfc.ini.
