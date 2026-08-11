@@ -14,7 +14,7 @@
 
 **Modelo de Datos (Nueva Estructura):**
 La tabla `ST_TBL_MAILER` es poblada por un Stored Procedure (`ST_SP_MAILER`) y consumida por la aplicación. Contiene los campos: 
-`ID`, `InsertDate`, `InsertTime`, `DocEntry`, `ObjType`, `DocNum`, `CardCode`, `CardName`, `MailTo`, `Asunto`, `Cuerpo` (NCLOB), `FileName`, `Enviado` (Valores: 'N' pendiente, 'Y' exitoso, 'E' error) y `Observaciones`.
+`ID`, `InsertDate`, `InsertTime`, `DocEntry`, `ObjType`, `DocNum`, `CardCode`, `CardName`, `MailTo`, `Asunto`, `Cuerpo` (NCLOB), `FileName`, `Enviado` (Valores: 'N' pendiente, 'Y' exitoso, 'E' error), `EnvioNro` (INTEGER para trazabilidad de re-envíos) y `Observaciones`.
 Las consultas desde C# utilizan las comillas dobles precisas (ej. `"Enviado"`) para cumplir con el Case-Sensitivity de HANA.
 
 **Logging y Trazabilidad:**

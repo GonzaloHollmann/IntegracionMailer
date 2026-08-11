@@ -14,11 +14,15 @@ namespace IntegracionMailer
     {
         public int ID { get; set; }
         public int DocEntry { get; set; }
+        public int DocNum { get; set; }
         public string ObjType { get; set; }
         public string MailTo { get; set; }
         public string Subject { get; set; }
         public string Body { get; set; }
         public string FileName { get; set; }
+        public int EnvioNro { get; set; }
+        public string CardCode { get; set; }
+        public string CardName { get; set; }
     }
 
     public partial class ServiceMailerIntegration : ServiceBase
@@ -42,6 +46,7 @@ namespace IntegracionMailer
 
         private string mailfrom = ConfigurationManager.AppSettings.Get("mailfrom");
         private string mailpass = ConfigurationManager.AppSettings.Get("mailpass");
+        private string mailsupport = ConfigurationManager.AppSettings.Get("mailsupport");
         private string frec = ConfigurationManager.AppSettings.Get("frec");
 
         // Días de la semana
@@ -157,7 +162,7 @@ namespace IntegracionMailer
                     Mailer Mail = new Mailer();
                     Mail.SetMailerPath(@xlspath);
 
-                    string sqlreader = "SELECT \"ID\", \"DocEntry\", \"ObjType\", \"MailTo\", \"Asunto\", \"Cuerpo\", \"FileName\" FROM " + tabla + " WHERE \"Enviado\" = 'N'";
+                    string sqlreader = "SELECT \"ID\", \"DocEntry\", \"DocNum\", \"ObjType\", \"MailTo\", \"Asunto\", \"Cuerpo\", \"FileName\", \"EnvioNro\", \"CardCode\", \"CardName\" FROM " + tabla + " WHERE \"Enviado\" = 'N'";
                     OdbcCommand ocmdRead = new OdbcCommand(sqlreader, oconn);
                     oread = ocmdRead.ExecuteReader();
 
@@ -167,11 +172,15 @@ namespace IntegracionMailer
                         {
                             ID = Convert.ToInt32(oread["ID"]),
                             DocEntry = Convert.ToInt32(oread["DocEntry"]),
+                            DocNum = Convert.ToInt32(oread["DocNum"]),
                             ObjType = oread["ObjType"].ToString(),
                             MailTo = oread["MailTo"].ToString(),
                             Subject = oread["Asunto"].ToString(),
                             Body = oread["Cuerpo"].ToString(),
-                            FileName = oread["FileName"].ToString()
+                            FileName = oread["FileName"].ToString(),
+                            EnvioNro = oread["EnvioNro"] != DBNull.Value ? Convert.ToInt32(oread["EnvioNro"]) : 1,
+                            CardCode = oread["CardCode"].ToString(),
+                            CardName = oread["CardName"].ToString()
                         };
 
                         try
@@ -185,9 +194,13 @@ namespace IntegracionMailer
 
                             if (Mail.RetVal == 0)
                             {
-                                string sqlexecut = "UPDATE " + tabla + " SET \"Enviado\" = 'Y', \"Observaciones\" = 'OK' WHERE \"ID\" = " + record.ID;
+                                string sqlexecut = "UPDATE " + tabla + " SET \"Enviado\" = 'Y', \"Observaciones\" = 'Enviado OK' WHERE \"ID\" = " + record.ID;
                                 new OdbcCommand(sqlexecut, oconn).ExecuteNonQuery();
-                                Log.Write($"Enviando ID {record.ID}: OK.");
+
+                                string sqlOinv = "UPDATE \"" + database + "\".\"OINV\" SET \"U_Enviado\" = 'Y' WHERE \"DocEntry\" = " + record.DocEntry;
+                                new OdbcCommand(sqlOinv, oconn).ExecuteNonQuery();
+
+                                Log.Write($"Enviando ID {record.ID} (DocEntry {record.DocEntry}), Envío Nro {record.EnvioNro}: OK.");
                             }
                             else
                             {
@@ -211,6 +224,8 @@ namespace IntegracionMailer
                                 currentEx = currentEx.InnerException;
                                 level++;
                             }
+
+                            SendErrorAlert(record, ex.Message, Log);
                         }
                     }
                     oread.Close();
@@ -233,6 +248,56 @@ namespace IntegracionMailer
                 
                 Log.Write("Finaliza Servicio.");
                 Log.DrawSeparator();
+            }
+        }
+
+        private void SendErrorAlert(MailRecord record, string errorMessage, Logger Log)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(mailsupport)) return;
+
+                using (System.Net.Mail.MailMessage omail = new System.Net.Mail.MailMessage())
+                {
+                    omail.From = new System.Net.Mail.MailAddress(mailfrom);
+                    
+                    foreach (var addr in mailsupport.Split(','))
+                    {
+                        if (!string.IsNullOrWhiteSpace(addr))
+                        {
+                            omail.To.Add(addr.Trim());
+                        }
+                    }
+
+                    omail.Subject = $"ALERTA Integración Mailer: Error de Envío - ID {record.ID} - {record.CardName}";
+                    
+                    omail.Body = $@"Error en el procesamiento del registro:
+
+ID de tabla: {record.ID}
+DocNum de SAP: {record.DocNum}
+DocEntry: {record.DocEntry}
+Nombre del Cliente: {record.CardName}
+Mail que falló: {record.MailTo}
+Nro de Envío: {record.EnvioNro}
+
+Mensaje de Error técnico:
+{errorMessage}";
+
+                    using (System.Net.Mail.SmtpClient smtpclie = new System.Net.Mail.SmtpClient("smtp.gmail.com"))
+                    {
+                        smtpclie.EnableSsl = true;
+                        smtpclie.UseDefaultCredentials = false;
+                        smtpclie.Port = 587;
+                        smtpclie.Credentials = new System.Net.NetworkCredential(mailfrom, mailpass);
+                        smtpclie.Timeout = 360000;
+                        
+                        smtpclie.Send(omail);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Write($"  [Alerta Fallida] No se pudo enviar el mail de soporte: {ex.Message}");
             }
         }
     }

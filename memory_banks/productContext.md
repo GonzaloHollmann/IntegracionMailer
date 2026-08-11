@@ -11,4 +11,5 @@ Es un sistema automático encargado de generar, renombrar y enviar dinámicament
 - Identifica correctamente a los contactos con grupo o nota 'Factura' para dirigir la comunicación.
 - Renombra de manera inteligente el archivo PDF agregando nombre del cliente, número de factura y fecha.
 - Opera de manera programada (ej. de Lunes a Viernes a las 08:00 AM) permitiendo inactivación rápida por parte de IT si no se desea realizar el envío masivo en un día en particular.
+- Permite la trazabilidad de re-envíos y control directo desde SAP B1: al modificarse el estado del envío a 'N' en SAP, se vuelve a procesar el correo, notificando en el Log la cantidad de intentos / envíos asociados, y finalmente actualizando nuevamente a 'Y' directo en el ERP.
 - Presenta una arquitectura "Dual" que permite ejecutarse tanto como Servicio de Windows (Background) o como Aplicación de Consola, conservando un log centralizado unificado y robusto de la operación completa.
