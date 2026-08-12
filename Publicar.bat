@@ -1,6 +1,10 @@
 @echo off
 setlocal
-set "projectRoot=C:\STAR\IntegracionMailer"
+:: %%~dp0 obtiene la ruta de la carpeta donde se encuentra este script
+set "projectRoot=%~dp0"
+:: Remover la barra invertida final
+if "%projectRoot:~-1%"=="\" set "projectRoot=%projectRoot:~0,-1%"
+
 set "servicePath=%projectRoot%\IntegracionMailer"
 set "output=%projectRoot%\PUB"
 

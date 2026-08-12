@@ -28,13 +28,43 @@ Para que el proyecto compile y se ejecute correctamente (ya sea en el entorno de
 2. Crea la carpeta `Librerias_CR` en el nivel superior y pega en ella las DLLs extraídas de tu instalación de SAP Crystal Reports (usualmente ubicadas en el GAC o en `C:\Program Files (x86)\SAP BusinessObjects\Crystal Reports for .NET Framework 4.0\Common\SAP BusinessObjects Enterprise XI 4.0\win64_x64\dotnet`).
 3. Renombra el archivo `IntegracionMailer/App.config.example` a `App.config` (o cópialo) y completa las credenciales de tu base de datos HANA y servidor de correo SMTP. (El archivo `App.config` con credenciales reales es ignorado por Git).
 
-### Instalación del Servicio de Windows
+## 🚀 Guía de Puesta en Producción (Paso a Paso)
 
-Puedes utilizar el archivo `Instalar_Servicio.bat` provisto, o instalarlo manualmente mediante la consola del desarrollador de Windows:
-```cmd
-InstallUtil.exe "C:\Ruta\Al\Ejecutable\IntegracionMailer.exe"
-```
-Asegúrate de configurar el servicio en `services.msc` para que inicie automáticamente.
+Sigue estos pasos en el servidor de producción para desplegar el servicio correctamente:
+
+### Paso 1: Preparación de la Base de Datos (SAP HANA)
+1. Ejecuta el script `ST_TBL_MAILER.sql` (ubicado en la carpeta `Recursos`) en tu instancia de SAP HANA para crear la tabla de control.
+2. Ejecuta el script `ST_SP_MAILER.sql` para crear/actualizar el Stored Procedure necesario para extraer la información.
+
+### Paso 2: Preparación del Servidor
+Asegúrate de tener instalado en el servidor destino:
+- **.NET Framework 4.8** o superior.
+- **Controlador ODBC 64-bit para SAP HANA** (`{HDBODBC}`).
+- **SAP Crystal Reports Runtime (x64)** (o asegúrate de que la carpeta `Librerias_CR` contenga todas las DLLs necesarias como se explicó en los prerrequisitos).
+
+### Paso 3: Compilación y Publicación
+1. En tu máquina de desarrollo o servidor (donde tengas MSBuild/Visual Studio), haz doble clic en el archivo **`Publicar.bat`**.
+2. Este script compilará el proyecto en modo `Release` y generará todos los binarios necesarios en la carpeta **`PUB`** (ubicada en la raíz del proyecto). *Nota: Si ya hay una carpeta `PUB`, el script la limpiará, preservando únicamente tu archivo de configuración.*
+
+### Paso 4: Configuración del Entorno
+1. Dirígete a la carpeta **`PUB`**.
+2. Renombra o copia el archivo `IntegracionMailer.exe.config.example` (si existe, o toma tu `App.config`) a **`IntegracionMailer.exe.config`**.
+3. Edita **`IntegracionMailer.exe.config`** con un editor de texto (como el Bloc de Notas) e introduce tus credenciales reales (Servidor HANA, usuario, contraseña, servidor SMTP).
+4. Asegúrate de que las rutas definidas en `rptpath`, `xlspath` (directorio para generar PDF temporales) y `logpath` existan en el servidor y tengan **permisos de escritura**.
+
+### Paso 5: Prueba de Fuego (Modo Consola)
+Antes de instalar el servicio en segundo plano, es vital probar que todo funcione:
+1. Ejecuta el archivo **`Ejecutar.bat`**.
+2. Esto abrirá el programa en Modo Consola utilizando los archivos de la carpeta `PUB`.
+3. Verifica en la pantalla y en la carpeta de Logs (`logpath`) que el programa se conecte a HANA, extraiga un registro, genere el PDF usando Crystal Reports y envíe el correo exitosamente.
+4. Si todo es correcto, cierra la consola.
+
+### Paso 6: Instalación del Servicio de Windows
+1. Haz clic derecho sobre el archivo **`Instalar_Servicio.bat`** y selecciona **"Ejecutar como administrador"**.
+2. Este script creará el servicio de Windows apuntando dinámicamente al ejecutable dentro de tu carpeta `PUB`.
+3. Abre el panel de Servicios de Windows (presiona `Win + R`, escribe `services.msc` y presiona Enter).
+4. Busca el servicio **"Integracion Mailer St George"**.
+5. Haz clic derecho > **Propiedades**. Asegúrate de que el "Tipo de inicio" esté en **Automático**, y luego presiona **"Iniciar"**.
 
 ---
 
