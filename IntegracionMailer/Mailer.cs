@@ -84,7 +84,25 @@ namespace IntegracionMailer
             }
 
             omail.Subject = Subject;
-            omail.Body = Body;
+
+            if (!string.IsNullOrEmpty(Body))
+            {
+                string treatedBody = Body;
+                if (omail.IsBodyHtml)
+                {
+                    treatedBody = treatedBody.Replace(Environment.NewLine, "<br />").Replace("\n", "<br />");
+                }
+                else
+                {
+                    // Aseguramos que los saltos de línea sean respetados en clientes de correo (Texto Plano)
+                    treatedBody = treatedBody.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", Environment.NewLine);
+                }
+                omail.Body = treatedBody;
+            }
+            else
+            {
+                omail.Body = "";
+            }
             
             // *** Adjunta PDF
             omail.Attachments.Add(new Attachment(PDFPath + pdfFile));

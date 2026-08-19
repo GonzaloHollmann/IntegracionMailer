@@ -46,6 +46,7 @@ namespace IntegracionMailer
         private string mailfrom = ConfigurationManager.AppSettings.Get("mailfrom");
         private string mailpass = ConfigurationManager.AppSettings.Get("mailpass");
         private string mailsupport = ConfigurationManager.AppSettings.Get("mailsupport");
+        private string mailsupportcliente = ConfigurationManager.AppSettings.Get("mailsupportcliente");
         private string frec = ConfigurationManager.AppSettings.Get("frec");
 
         // Días de la semana
@@ -125,9 +126,17 @@ namespace IntegracionMailer
             string modo = System.Diagnostics.Debugger.IsAttached ? "Debug" : "Release";
             Log.Write($"Servicio Modo: {modo}.");
 
+            int sentOkCount = 0;
+            int sentErrorCount = 0;
+            List<string> processSummary = new List<string>();
+
             try
             {
                 OpenConnection(Log);
+
+                SendStatusEmail("INFO: Integración Mailer - Inicio de Proceso.",
+                                $"El proceso de Integración Mailer ha iniciado.\n\nFecha y hora: {DateTime.Now}\nBase de datos conectada: {database}",
+                                Log);
 
                 ExecuteStoredProcedure(Log);
 
@@ -135,7 +144,7 @@ namespace IntegracionMailer
 
                 if (records.Count > 0)
                 {
-                    ProcessPendingRecords(records, Log);
+                    ProcessPendingRecords(records, Log, ref sentOkCount, ref sentErrorCount, processSummary);
                 }
                 else
                 {
@@ -148,6 +157,17 @@ namespace IntegracionMailer
             }
             finally
             {
+                string summarySubject = $"RESUMEN: Integración Mailer ({sentOkCount} OK / {sentErrorCount} Errores)";
+                string summaryBody = $"El proceso de Integración Mailer ha finalizado.\n\nFecha y hora de finalización: {DateTime.Now}\nMails enviados: {sentOkCount}\nMails con error: {sentErrorCount}\nTotal procesado: {sentOkCount + sentErrorCount}";
+
+                if (processSummary.Count > 0)
+                {
+                    summaryBody += "\n\nDETALLE DE ERRORES:\n--------------------------------------------------\n";
+                    summaryBody += string.Join("\n--------------------------------------------------\n", processSummary);
+                }
+
+                SendStatusEmail(summarySubject, summaryBody, Log, sentErrorCount > 0);
+
                 CloseConnection(Log);
                 process = false;
 
@@ -242,7 +262,7 @@ namespace IntegracionMailer
                                         ObjType = oread["ObjType"].ToString(),
                                         MailTo = oread["MailTo"].ToString(),
                                         Subject = oread["Asunto"].ToString(),
-                                        Body = oread["Cuerpo"].ToString(),
+                                        Body = oread["Cuerpo"] != DBNull.Value ? oread["Cuerpo"].ToString() : "",
                                         FileName = oread["FileName"].ToString(),
                                         EnvioNro = oread["EnvioNro"] != DBNull.Value ? Convert.ToInt32(oread["EnvioNro"]) : 1,
                                         CardCode = oread["CardCode"].ToString(),
@@ -263,7 +283,7 @@ namespace IntegracionMailer
             return records;
         }
 
-        private void ProcessPendingRecords(List<MailRecord> records, Logger Log)
+        private void ProcessPendingRecords(List<MailRecord> records, Logger Log, ref int sentOkCount, ref int sentErrorCount, List<string> processSummary)
         {
             Exporter Expo = new Exporter();
             Expo.SetExportPath(@rptpath, @xlspath);
@@ -288,6 +308,7 @@ namespace IntegracionMailer
                     {
                         UpdateRecordStatus(record, true, "Enviado OK", Log);
                         Log.Write($"Enviando ID {record.ID} (DocEntry {record.DocEntry}), Envío Nro {record.EnvioNro}: OK.");
+                        sentOkCount++;
                     }
                     else
                     {
@@ -296,13 +317,24 @@ namespace IntegracionMailer
                 }
                 catch (Exception ex)
                 {
+                    sentErrorCount++;
                     string err = ex.Message.Replace("'", "''");
                     if (err.Length > 250) err = err.Substring(0, 250);
 
                     UpdateRecordStatus(record, false, err, Log);
                     Log.Write($"Enviando ID {record.ID}: ERROR - {ex.Message}");
 
-                    SendErrorAlert(record, ex.Message, Log);
+                    string errorDetail = $@"ID de tabla: {record.ID}
+DocNum de SAP: {record.DocNum}
+DocEntry: {record.DocEntry}
+Nombre del Cliente: {record.CardName}
+Mail que falló: {record.MailTo}
+Nro de Envío: {record.EnvioNro}
+
+Mensaje de Error técnico:
+{ex.Message}";
+
+                    processSummary.Add(errorDetail);
                 }
             }
         }
@@ -335,37 +367,45 @@ namespace IntegracionMailer
             }
         }
 
-        private void SendErrorAlert(MailRecord record, string errorMessage, Logger Log)
+        private void SendStatusEmail(string subject, string body, Logger Log, bool includeClient = false)
         {
             try
             {
-                if (string.IsNullOrEmpty(mailsupport)) return;
+                if (string.IsNullOrEmpty(mailsupport) && (!includeClient || string.IsNullOrEmpty(mailsupportcliente))) return;
 
                 using (System.Net.Mail.MailMessage omail = new System.Net.Mail.MailMessage())
                 {
                     omail.From = new System.Net.Mail.MailAddress(mailfrom);
 
-                    foreach (var addr in mailsupport.Split(','))
+                    if (!string.IsNullOrEmpty(mailsupport))
                     {
-                        if (!string.IsNullOrWhiteSpace(addr))
+                        foreach (var addr in mailsupport.Split(','))
                         {
-                            omail.To.Add(addr.Trim());
+                            if (!string.IsNullOrWhiteSpace(addr))
+                            {
+                                omail.To.Add(addr.Trim());
+                            }
                         }
                     }
 
-                    omail.Subject = $"ALERTA Integración Mailer: Error de Envío - ID {record.ID} - {record.CardName}";
+                    if (includeClient && !string.IsNullOrEmpty(mailsupportcliente))
+                    {
+                        foreach (var addr in mailsupportcliente.Split(','))
+                        {
+                            if (!string.IsNullOrWhiteSpace(addr))
+                            {
+                                if (!omail.To.Any(a => a.Address.Equals(addr.Trim(), StringComparison.OrdinalIgnoreCase)))
+                                {
+                                    omail.To.Add(addr.Trim());
+                                }
+                            }
+                        }
+                    }
 
-                    omail.Body = $@"Error en el procesamiento del registro:
+                    if (omail.To.Count == 0) return;
 
-                    ID de tabla: {record.ID}
-                    DocNum de SAP: {record.DocNum}
-                    DocEntry: {record.DocEntry}
-                    Nombre del Cliente: {record.CardName}
-                    Mail que falló: {record.MailTo}
-                    Nro de Envío: {record.EnvioNro}
-
-                    Mensaje de Error técnico:
-                    {errorMessage}";
+                    omail.Subject = subject;
+                    omail.Body = body;
 
                     using (System.Net.Mail.SmtpClient smtpclie = new System.Net.Mail.SmtpClient("smtp.gmail.com"))
                     {
@@ -381,7 +421,7 @@ namespace IntegracionMailer
             }
             catch (Exception ex)
             {
-                Log.Write($"  [Alerta Fallida] No se pudo enviar el mail de soporte: {ex.Message}");
+                Log.Write($"  [Status Mail Fallido] No se pudo enviar el mail de estado: {ex.Message}");
             }
         }
     }

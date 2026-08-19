@@ -1,4 +1,4 @@
-ALTER PROCEDURE ST_SP_MAILER()
+CREATE PROCEDURE ST_SP_MAILER()
 LANGUAGE SQLSCRIPT
 AS
 BEGIN
@@ -23,7 +23,6 @@ BEGIN
         -- Asunto y Cuerpo (Parametrización SGCP)
         CAST(T_ADP."EmailSbj" AS NVARCHAR(254)) AS "Asunto",
         T_ADP."EmailBody" AS "Cuerpo",
-        -- NOMBRE DEL PDF: Resumen y Factura_[Nombre]_[POI]-[Numero]_[Fecha].pdf
 		'Resumen y Factura_' || REPLACE(REPLACE(T0."CardName", '.', ''), ' ', '_') || '_' || IFNULL(T0."PTICode", '0000') || '-' || LPAD(CAST(COALESCE(T0."FolioNum", T0."FolNumFrom", T0."DocNum") AS NVARCHAR), 8, '0') || '_' || TO_CHAR(T0."DocDate", 'YYYYMMDD') || '.pdf' AS "FileName",
 		'N' AS "Enviado",
         -- Calculamos qué número de envío corresponde para este documento
@@ -44,17 +43,21 @@ BEGIN
         WHERE "PrintId" = 'SGCP'
     ) T_ADP ON T0."ObjType" = T_ADP."ObjType"
     WHERE 
-      T0."DocDate" >= '2024-06-30'  --ver bien como tomar hasta donde es la migracion inicial.
-      AND T0."Series" IN (4, 5, 105, 111) 
+      --T0."DocDate" >= '2024-06-30'  --ver bien como tomar hasta donde es la migracion inicial.
+      --AND
+       T0."Series" IN (4, 5, 105, 111) 
       AND T0."PTICode" IN ('00001', '00002')
-      AND T1."QryGroup7" = 'Y' -- FILTRO CLAVE: Propiedad 7 "Enviar por mail" debe ser SI
-      -- EVALUACIÓN DEL UDF DE SAP:
+      AND T1."QryGroup7" = 'Y' -- Propiedad 7 "Enviar por mail"
+      -- EVALUACIÓN DEL UDF:
       AND COALESCE(T0."U_Enviado", 'N') = 'N'
-      -- EVITAR DUPLICADOS SI YA HAY UN PROCESO PENDIENTE EN LA TABLA INTERMEDIA:
       AND NOT EXISTS (
           SELECT 1 FROM ST_TBL_MAILER T3 
           WHERE T3."DocEntry" = T0."DocEntry" 
             AND T3."ObjType" = T0."ObjType" 
-            AND T3."Enviado" = 'N'
+            AND (
+                T3."Enviado" = 'N'
+                OR 
+                (T3."Enviado" = 'E' AND T3."InsertDate" = CURRENT_DATE)
+            )
       );
 END;

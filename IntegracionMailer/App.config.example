@@ -42,6 +42,7 @@
 		<add key="mailfrom" value="remitente@dominio.com"/>
 		<add key="mailpass" value="APP_PASSWORD"/>
 		<add key="mailsupport" value="soporte1@dominio.com,soporte2@dominio.com"/>
+		<add key="mailsupportcliente" value=""/>
 		
 		<add key="mailto" value=""/>
 		<add key="mailcc" value=""/>
