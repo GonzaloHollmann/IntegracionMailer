@@ -19,6 +19,7 @@ Las consultas desde C# utilizan las comillas dobles precisas (ej. `"Enviado"`) p
 
 **Logging y Trazabilidad:**
 - La clase `Logger.cs` genera logs industriales con el formato `| YYYY-MM-DD | HH:mm:ss | : Mensaje`.
+- Los archivos se guardan diariamente bajo el formato `Log_YYYY_MM_DD.txt`, consolidando todos los registros de la jornada en un único archivo de texto.
 - Está implementado para detectar la ejecución interactiva y emitir salidas a consola en simultáneo al guardado del archivo.
 - Los módulos secundarios (como la clase `Exporter`) requieren la inyección de este `Logger` principal para derivar todos los registros (incluyendo excepciones encapsuladas) sin generar archivos separados.
 

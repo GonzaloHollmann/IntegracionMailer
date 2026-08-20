@@ -34,7 +34,7 @@ namespace IntegracionMailer
 
         private void SetLogName()
         {
-            FileName = "Log" + "_" + FormatD + "_" + FormatH + ".log";
+            FileName = $"Log_{FormatD.Replace("-", "_")}.txt";
         }
 
         public string GetDayShort()

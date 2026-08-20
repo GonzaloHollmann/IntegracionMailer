@@ -129,14 +129,11 @@ namespace IntegracionMailer
             int sentOkCount = 0;
             int sentErrorCount = 0;
             List<string> processSummary = new List<string>();
+            processSummary.Clear();
 
             try
             {
                 OpenConnection(Log);
-
-                SendStatusEmail("INFO: Integración Mailer - Inicio de Proceso.",
-                                $"El proceso de Integración Mailer ha iniciado.\n\nFecha y hora: {DateTime.Now}\nBase de datos conectada: {database}",
-                                Log);
 
                 ExecuteStoredProcedure(Log);
 
@@ -154,6 +151,9 @@ namespace IntegracionMailer
             catch (Exception ex)
             {
                 Log.Write($"Error crítico: {ex.Message}");
+                SendStatusEmail("ALERTA CRÍTICA: Fallo de Conexión/Licencia - Integración Mailer",
+                                $"Se ha producido un error crítico que detuvo el proceso.\n\nFecha y hora: {DateTime.Now}\nError: {ex.Message}",
+                                Log, false);
             }
             finally
             {
@@ -166,7 +166,10 @@ namespace IntegracionMailer
                     summaryBody += string.Join("\n--------------------------------------------------\n", processSummary);
                 }
 
-                SendStatusEmail(summarySubject, summaryBody, Log, sentErrorCount > 0);
+                if ((sentOkCount + sentErrorCount) > 0)
+                {
+                    SendStatusEmail(summarySubject, summaryBody, Log, true);
+                }
 
                 CloseConnection(Log);
                 process = false;

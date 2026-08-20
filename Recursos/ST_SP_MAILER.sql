@@ -43,9 +43,9 @@ BEGIN
         WHERE "PrintId" = 'SGCP'
     ) T_ADP ON T0."ObjType" = T_ADP."ObjType"
     WHERE 
-      --T0."DocDate" >= '2024-06-30'  --ver bien como tomar hasta donde es la migracion inicial.
-      --AND
-       T0."Series" IN (4, 5, 105, 111) 
+      T0."DocDate" > '2026-08-17'  --ver bien como tomar hasta donde es la migracion inicial.
+      AND
+       T0."Series" IN (4, 105) 
       AND T0."PTICode" IN ('00001', '00002')
       AND T1."QryGroup7" = 'Y' -- Propiedad 7 "Enviar por mail"
       -- EVALUACIÓN DEL UDF:
