@@ -357,7 +357,8 @@ Mensaje de Error técnico:
 
                 if (isSuccess)
                 {
-                    string sqlOinv = $"UPDATE \"{database}\".\"OINV\" SET \"U_Enviado\" = 'Y' WHERE \"DocEntry\" = {record.DocEntry}";
+                    string pdfPath = System.IO.Path.Combine(xlspath, record.FileName).Replace("'", "''");
+                    string sqlOinv = $"UPDATE \"{database}\".\"OINV\" SET \"U_Enviado\" = 'Y', \"U_PDFPath\" = '{pdfPath}' WHERE \"DocEntry\" = {record.DocEntry}";
                     using (OdbcCommand ocmdOinv = new OdbcCommand(sqlOinv, oconn))
                     {
                         ocmdOinv.ExecuteNonQuery();
