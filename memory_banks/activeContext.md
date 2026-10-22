@@ -1,6 +1,6 @@
 # Contexto Activo
 
-**Objetivo actual:** Finalizar el circuito de comunicación bidireccional con SAP HANA para controlar el ciclo de vida del documento, integrando trazabilidad de re-envíos vía `EnvioNro` y actualizando el estado de la factura directamente en SAP mediante `UPDATE`.
+**Objetivo actual:** Control de concurrencia e integridad en IntegracionMailer: prevención de ejecuciones simultáneas mediante Mutex global de sistema, supresión de solapamiento del Timer durante el ciclo de vida y sanitización de caracteres no permitidos en nombres de archivos.
 
 **Progreso:**
 1. Se renombró el proyecto y ensamblado a `IntegracionMailer`, y el servicio a `ServiceMailerIntegration`.
@@ -19,3 +19,9 @@
 14. Se modificó el formato del nombre de archivo del log (`Logger.cs`), centralizando la salida a un único archivo de texto diario (`Log_YYYY_MM_DD.txt`) en lugar de generar múltiples archivos `.log`.
 15. Se ajustaron los filtros de la consulta origen en el Stored Procedure `ST_SP_MAILER`, actualizando la fecha de migración inicial a `> '2026-08-17'` y limitando la extracción a las series contables `(4, 105)`.
 16. Se actualizó la lógica de éxito en `Service1.cs` (`UpdateRecordStatus`) para actualizar en `"OINV"` tanto `"U_Enviado" = 'Y'` como `"U_PDFPath"` con la ruta absoluta del PDF generado (`Path.Combine(xlspath, record.FileName)`), permitiendo a los usuarios abrir el PDF enviado directamente desde SAP.
+17. Se implementó control de instancia única mediante `Mutex` global de sistema (`Global\IntegracionMailer_SingleInstance_Mutex`) en `Program.cs`, con control de permisos cruzados (`MutexSecurity`) para asegurar compatibilidad entre servicio y consola. Notifica "Ya existe una instancia de IntegracionMailer en ejecucion. Finalizando proceso nuevo." y aborta inmediatamente si ya hay una ejecución en curso.
+18. Se implementó detención estricta del temporizador (`timer1.Stop()`) al iniciar `timer1_Elapsed` en `Service1.cs`, reactivándolo (`timer1.Start()`) exclusivamente en el bloque `finally` para evitar solapamientos entre lotes prolongados.
+19. Se implementó sanitización de nombres de archivo (`Exporter.SanitizeFileName`) con remoción/reemplazo de caracteres no permitidos (`Path.GetInvalidFileNameChars()`), aplicándose en `Exporter.cs`, `Service1.cs` y `Mailer.cs` para evitar colisiones y fallos por caracteres especiales en nombres de clientes.
+20. Se crearon los scripts `PublicarTEST.bat` y `EjecutarTEST.bat` dirigidos a `C:\STAR\IntegracionMailer\TEST\PUB` para facilitar pruebas aisladas de concurrencia e instancia única.
+21. Se robusteció el mecanismo de publicación en `Publicar.bat` y `PublicarTEST.bat` implementando un patrón de Backup & Restore temporal para `IntegracionMailer.exe.config`, garantizando que MSBuild (`_CopyAppConfigFile`) nunca sobreescriba configuraciones personalizadas existentes en las carpetas `PUB`.
+22. Se agregó el flag `enviarmail` ('Y' / 'N') en App.config y en `Service1.cs`. Cuando `enviarmail == "N"`, se omiten las llamadas a `Mail.GeneraMailer` (simulando envío exitoso, generando el PDF y actualizando la BD), y se garantiza que el correo de resumen final se envíe EXCLUSIVAMENTE a `mailsupport`, omitiendo por completo a `mailsupportcliente` y a los clientes de la tabla.

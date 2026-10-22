@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -105,7 +106,11 @@ namespace IntegracionMailer
             }
             
             // *** Adjunta PDF
-            omail.Attachments.Add(new Attachment(PDFPath + pdfFile));
+            string safePdfFile = Exporter.SanitizeFileName(pdfFile);
+            if (!safePdfFile.ToLower().EndsWith(".pdf")) safePdfFile += ".pdf";
+            string fullPdfPath = Path.Combine(PDFPath, safePdfFile);
+
+            omail.Attachments.Add(new Attachment(fullPdfPath));
 
             // *** Correo Gmail
             SmtpClient smtpclie = new SmtpClient("smtp.gmail.com");

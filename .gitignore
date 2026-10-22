@@ -1,6 +1,7 @@
 # Compilación y Visual Studio
 bin/
 obj/
+PUB/
 .vs/
 *.user
 *.suo

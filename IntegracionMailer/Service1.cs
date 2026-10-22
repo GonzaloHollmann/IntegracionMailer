@@ -47,6 +47,7 @@ namespace IntegracionMailer
         private string mailpass = ConfigurationManager.AppSettings.Get("mailpass");
         private string mailsupport = ConfigurationManager.AppSettings.Get("mailsupport");
         private string mailsupportcliente = ConfigurationManager.AppSettings.Get("mailsupportcliente");
+        private string enviarmail = ConfigurationManager.AppSettings.Get("enviarmail");
         private string frec = ConfigurationManager.AppSettings.Get("frec");
 
         // Días de la semana
@@ -95,22 +96,31 @@ namespace IntegracionMailer
 
         private void timer1_Elapsed(object sender, ElapsedEventArgs e)
         {
-            DateTime DTT = DateTime.Now;
-
-            switch (DTT.DayOfWeek.ToString())
+            try
             {
-                case "Monday": if (monday == "N") return; break;
-                case "Tuesday": if (tuesday == "N") return; break;
-                case "Wednesday": if (wednesday == "N") return; break;
-                case "Thursday": if (thursday == "N") return; break;
-                case "Friday": if (friday == "N") return; break;
-                case "Saturday": if (saturday == "N") return; break;
-                case "Sunday": if (sunday == "N") return; break;
+                timer1.Stop();
+
+                DateTime DTT = DateTime.Now;
+
+                switch (DTT.DayOfWeek.ToString())
+                {
+                    case "Monday": if (monday == "N") return; break;
+                    case "Tuesday": if (tuesday == "N") return; break;
+                    case "Wednesday": if (wednesday == "N") return; break;
+                    case "Thursday": if (thursday == "N") return; break;
+                    case "Friday": if (friday == "N") return; break;
+                    case "Saturday": if (saturday == "N") return; break;
+                    case "Sunday": if (sunday == "N") return; break;
+                }
+
+                if (DTT.TimeOfDay >= desde && DTT.TimeOfDay <= hasta)
+                {
+                    RunProcess();
+                }
             }
-
-            if (DTT.TimeOfDay >= desde && DTT.TimeOfDay <= hasta)
+            finally
             {
-                RunProcess();
+                timer1.Start();
             }
         }
 
@@ -157,8 +167,16 @@ namespace IntegracionMailer
             }
             finally
             {
-                string summarySubject = $"RESUMEN: Integración Mailer ({sentOkCount} OK / {sentErrorCount} Errores)";
-                string summaryBody = $"El proceso de Integración Mailer ha finalizado.\n\nFecha y hora de finalización: {DateTime.Now}\nMails enviados: {sentOkCount}\nMails con error: {sentErrorCount}\nTotal procesado: {sentOkCount + sentErrorCount}";
+                bool isMailDisabled = string.Equals(enviarmail, "N", StringComparison.OrdinalIgnoreCase);
+                string tagModo = isMailDisabled ? " [SIMULACIÓN - enviarmail=N]" : "";
+
+                string summarySubject = $"RESUMEN: Integración Mailer ({sentOkCount} OK / {sentErrorCount} Errores){tagModo}";
+                string summaryBody = $"El proceso de Integración Mailer ha finalizado.\n\nFecha y hora de finalización: {DateTime.Now}\nMails enviados: {sentOkCount}{(isMailDisabled ? " (Simulados - sin envío a clientes)" : "")}\nMails con error: {sentErrorCount}\nTotal procesado: {sentOkCount + sentErrorCount}";
+
+                if (isMailDisabled)
+                {
+                    summaryBody += "\n\n* NOTA: enviarmail configurado en 'N'. No se realizaron envíos reales a los clientes de la tabla ni a mailsupportcliente.";
+                }
 
                 if (processSummary.Count > 0)
                 {
@@ -300,22 +318,37 @@ namespace IntegracionMailer
             {
                 try
                 {
+                    // Sanitizar el nombre de archivo para evitar caracteres inválidos (barras, dos puntos, etc.)
+                    record.FileName = Exporter.SanitizeFileName(record.FileName);
+                    if (!record.FileName.ToLower().EndsWith(".pdf")) record.FileName += ".pdf";
+
                     Expo.SetExportName(@rptname, record.FileName);
                     Expo.GeneraExport(@server10, database, userbase, passbase, record.ObjType, record.DocEntry.ToString());
 
                     if (Expo.RetVal != 0) throw new Exception("Error Crystal: " + Expo.RetStr);
 
-                    Mail.GeneraMailer(mailfrom, mailpass, record.MailTo, record.Subject, record.Body, record.FileName);
+                    bool isMailDisabled = string.Equals(enviarmail, "N", StringComparison.OrdinalIgnoreCase);
 
-                    if (Mail.RetVal == 0)
+                    if (isMailDisabled)
                     {
                         UpdateRecordStatus(record, true, "Enviado OK", Log);
-                        Log.Write($"Enviando ID {record.ID} (DocEntry {record.DocEntry}), Envío Nro {record.EnvioNro}: OK.");
+                        Log.Write($"Enviando ID {record.ID} (DocEntry {record.DocEntry}), Envío Nro {record.EnvioNro}: OK (Simulado, enviarmail=N).");
                         sentOkCount++;
                     }
                     else
                     {
-                        throw new Exception("Error SMTP: " + Mail.RetStr);
+                        Mail.GeneraMailer(mailfrom, mailpass, record.MailTo, record.Subject, record.Body, record.FileName);
+
+                        if (Mail.RetVal == 0)
+                        {
+                            UpdateRecordStatus(record, true, "Enviado OK", Log);
+                            Log.Write($"Enviando ID {record.ID} (DocEntry {record.DocEntry}), Envío Nro {record.EnvioNro}: OK.");
+                            sentOkCount++;
+                        }
+                        else
+                        {
+                            throw new Exception("Error SMTP: " + Mail.RetStr);
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -375,12 +408,16 @@ Mensaje de Error técnico:
         {
             try
             {
-                if (string.IsNullOrEmpty(mailsupport) && (!includeClient || string.IsNullOrEmpty(mailsupportcliente))) return;
+                bool isMailDisabled = string.Equals(enviarmail, "N", StringComparison.OrdinalIgnoreCase);
+                bool effectiveIncludeClient = includeClient && !isMailDisabled;
+
+                if (string.IsNullOrEmpty(mailsupport) && (!effectiveIncludeClient || string.IsNullOrEmpty(mailsupportcliente))) return;
 
                 using (System.Net.Mail.MailMessage omail = new System.Net.Mail.MailMessage())
                 {
                     omail.From = new System.Net.Mail.MailAddress(mailfrom);
 
+                    // mailsupport SIEMPRE recibe el correo de estado/resumen (tanto con 'Y' como con 'N')
                     if (!string.IsNullOrEmpty(mailsupport))
                     {
                         foreach (var addr in mailsupport.Split(','))
@@ -392,7 +429,8 @@ Mensaje de Error técnico:
                         }
                     }
 
-                    if (includeClient && !string.IsNullOrEmpty(mailsupportcliente))
+                    // mailsupportcliente SOLO recibe si includeClient == true Y enviarmail != "N"
+                    if (effectiveIncludeClient && !string.IsNullOrEmpty(mailsupportcliente))
                     {
                         foreach (var addr in mailsupportcliente.Split(','))
                         {

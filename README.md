@@ -54,10 +54,16 @@ Asegúrate de tener instalado en el servidor destino:
 
 ### Paso 5: Prueba de Fuego (Modo Consola)
 Antes de instalar el servicio en segundo plano, es vital probar que todo funcione:
-1. Ejecuta el archivo **`Ejecutar.bat`**.
+1. Ejecuta el archivo **`Ejecutar.bat`** (o **`EjecutarTEST.bat`** si estás en ambiente de prueba apuntando a `C:\STAR\IntegracionMailer\TEST\PUB`).
 2. Esto abrirá el programa en Modo Consola utilizando los archivos de la carpeta `PUB`.
 3. Verifica en la pantalla y en la carpeta de Logs (`logpath`) que el programa se conecte a HANA, extraiga un registro, genere el PDF usando Crystal Reports y envíe el correo exitosamente.
-4. Si todo es correcto, cierra la consola.
+4. **Validación de Instancia Única:** Si intentas ejecutar `Ejecutar.bat` o `EjecutarTEST.bat` una segunda vez mientras la primera consola está corriendo, el sistema detectará el Mutex global y finalizará de inmediato la nueva instancia advirtiendo `"Ya existe una instancia de IntegracionMailer en ejecucion. Finalizando proceso nuevo."`.
+5. Si todo es correcto, cierra la consola.
+
+### Entorno de Pruebas (TEST)
+Para compilar y probar de forma aislada sin afectar la carpeta `PUB` productiva:
+- **`PublicarTEST.bat`**: Compila la solución en modo `Release` hacia `C:\STAR\IntegracionMailer\TEST\PUB` preservando el archivo `IntegracionMailer.exe.config` de test.
+- **`EjecutarTEST.bat`**: Ejecuta la versión de prueba en modo interactivo en `C:\STAR\IntegracionMailer\TEST\PUB`.
 
 ### Paso 6: Instalación del Servicio de Windows
 1. Haz clic derecho sobre el archivo **`Instalar_Servicio.bat`** y selecciona **"Ejecutar como administrador"**.

@@ -39,6 +39,8 @@
 		<add key="hasta" value="08:59:59.0000000"/>
 
 		<!-- Correo -->
+		<!-- Flag de envío de correos: 'Y' (Envío real a clientes y soporte cliente) / 'N' (Simulación: genera PDF, actualiza BD y envía resumen SOLO a mailsupport) -->
+		<add key="enviarmail" value="Y"/>
 		<add key="mailfrom" value="remitente@dominio.com"/>
 		<add key="mailpass" value="APP_PASSWORD"/>
 		<add key="mailsupport" value="soporte1@dominio.com,soporte2@dominio.com"/>

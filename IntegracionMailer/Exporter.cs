@@ -9,7 +9,7 @@ using System.IO;
 
 namespace IntegracionMailer
 {
-    class Exporter
+    public class Exporter
     {
         // *** Atributos
         public int RetVal;
@@ -23,8 +23,20 @@ namespace IntegracionMailer
         private string ExportName { get; set; }
 
         // *** Configuración de Rutas
+        public static string SanitizeFileName(string fileName)
+        {
+            if (string.IsNullOrWhiteSpace(fileName)) return fileName;
+
+            char[] invalidChars = Path.GetInvalidFileNameChars();
+            foreach (char c in invalidChars)
+            {
+                fileName = fileName.Replace(c, '_');
+            }
+            return fileName.Trim();
+        }
+
         public void SetExportPath(string RPTPath, string PDFPath) { CrystalPath = RPTPath; ExportPath = PDFPath; }
-        public void SetExportName(string RPTName, string FileName) { ExportName = FileName; CrystalName = RPTName; }
+        public void SetExportName(string RPTName, string FileName) { ExportName = SanitizeFileName(FileName); CrystalName = RPTName; }
 
         public void GeneraExport(string server, string basedatos, string userbase, string passbase, string objtype, string docentry)
         {
@@ -35,10 +47,12 @@ namespace IntegracionMailer
 
             try
             {
-                // Preparar rutas
+                // Preparar rutas sanitizadas
+                string safeExportName = SanitizeFileName(ExportName);
+                if (!safeExportName.ToLower().EndsWith(".pdf")) safeExportName += ".pdf";
+
                 string rpt = Path.Combine(CrystalPath, CrystalName);
-                string pdfname = Path.Combine(ExportPath, ExportName);
-                if (!pdfname.ToLower().EndsWith(".pdf")) pdfname += ".pdf";
+                string pdfname = Path.Combine(ExportPath, safeExportName);
 
                 // Asegurar carpeta de salida
                 string folder = Path.GetDirectoryName(pdfname);

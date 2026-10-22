@@ -1,24 +1,98 @@
 @echo off
-setlocal
-:: %%~dp0 obtiene la ruta de la carpeta donde se encuentra este script
-set "projectRoot=%~dp0"
-:: Remover la barra invertida final
-if "%projectRoot:~-1%"=="\" set "projectRoot=%projectRoot:~0,-1%"
+setlocal enabledelayedexpansion
 
-set "servicePath=%projectRoot%\IntegracionMailer"
-set "output=%projectRoot%\PUB"
+:: --- CONFIGURACIÓN ---
+set "SOLUTION_NAME=IntegracionMailer.sln"
+set "OUTPUT_DIR=%~dp0PUB"
+set "CONFIG_BACKUP=%temp%\IntegracionMailer_ProdConfig_%RANDOM%.bak"
+set "HAD_CONFIG=0"
 
-echo Iniciando Publicacion...
-if exist "%output%" (
-    echo Limpiando carpeta PUB (preservando config)...
-    for /f "delims=" %%f in ('dir /b /a-d "%output%"') do (
-        if /i not "%%f"=="IntegracionMailer.exe.config" del /q "%output%\%%f"
+echo ====================================================
+echo INICIANDO PUBLICACION DE %SOLUTION_NAME%
+echo ====================================================
+
+:: 1. Intentar encontrar MSBuild automáticamente
+set "MSBUILD_PATH="
+
+:: 1.1 Intentar con vswhere (herramienta oficial de Microsoft)
+if exist "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" (
+    for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe 2^>nul`) do (
+        if exist "%%i" if not defined MSBUILD_PATH set "MSBUILD_PATH=%%i"
+    )
+)
+if exist "%ProgramFiles%\Microsoft Visual Studio\Installer\vswhere.exe" (
+    if not defined MSBUILD_PATH (
+        for /f "usebackq tokens=*" %%i in (`"%ProgramFiles%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe 2^>nul`) do (
+            if exist "%%i" if not defined MSBUILD_PATH set "MSBUILD_PATH=%%i"
+        )
     )
 )
 
-cd /d "%servicePath%"
-"C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe" IntegracionMailer.csproj /p:Configuration=Release /p:OutputPath="%output%"
+:: 1.2 Búsqueda manual por versiones y ediciones (2022 primero, luego 2019)
+if not defined MSBUILD_PATH (
+    for %%v in (2022, 2019) do (
+        for %%e in (Enterprise, Professional, Community, BuildTools) do (
+            if not defined MSBUILD_PATH (
+                if exist "C:\Program Files\Microsoft Visual Studio\%%v\%%e\MSBuild\Current\Bin\MSBuild.exe" (
+                    set "MSBUILD_PATH=C:\Program Files\Microsoft Visual Studio\%%v\%%e\MSBuild\Current\Bin\MSBuild.exe"
+                ) else if exist "C:\Program Files (x86)\Microsoft Visual Studio\%%v\%%e\MSBuild\Current\Bin\MSBuild.exe" (
+                    set "MSBUILD_PATH=C:\Program Files (x86)\Microsoft Visual Studio\%%v\%%e\MSBuild\Current\Bin\MSBuild.exe"
+                )
+            )
+        )
+    )
+)
+
+if not defined MSBUILD_PATH (
+    echo [ERROR] No se encontro MSBuild.exe. Por favor, asegurese de tener instalado Visual Studio o Build Tools.
+    goto :final
+)
+
+echo [INFO] Usando MSBuild en: !MSBUILD_PATH!
+
+:: 2. Limpiar carpeta de publicación (preservando el .config si existe)
+if exist "%OUTPUT_DIR%" (
+    echo [INFO] Limpiando carpeta PUB...
+    if exist "%OUTPUT_DIR%\IntegracionMailer.exe.config" (
+        echo [INFO] Respaldando configuracion existente...
+        copy /y "%OUTPUT_DIR%\IntegracionMailer.exe.config" "%CONFIG_BACKUP%" >nul
+        set "HAD_CONFIG=1"
+    )
+    rd /s /q "%OUTPUT_DIR%"
+)
+mkdir "%OUTPUT_DIR%"
+
+:: 3. Compilar Proyecto
+echo [INFO] Compilando solucion en modo Release...
+"!MSBUILD_PATH!" "%~dp0%SOLUTION_NAME%" /p:Configuration=Release /p:Platform="Any CPU" /p:OutputPath="%OUTPUT_DIR%" /m
+
+if %errorlevel% neq 0 (
+    echo.
+    echo [ERROR] Hubo un problema durante la compilacion.
+    :: Restaurar config si lo habiamos respaldado para no perderlo por falla de build
+    if "!HAD_CONFIG!"=="1" if exist "%CONFIG_BACKUP%" (
+        echo [INFO] Restaurando archivo de configuracion previo...
+        copy /y "%CONFIG_BACKUP%" "%OUTPUT_DIR%\IntegracionMailer.exe.config" >nul
+        del /q "%CONFIG_BACKUP%" >nul 2>&1
+    )
+    goto :final
+)
+
+:: 4. Restaurar config si lo habiamos guardado
+if "!HAD_CONFIG!"=="1" if exist "%CONFIG_BACKUP%" (
+    echo [INFO] Restaurando configuracion previa...
+    copy /y "%CONFIG_BACKUP%" "%OUTPUT_DIR%\IntegracionMailer.exe.config" >nul
+    del /q "%CONFIG_BACKUP%" >nul 2>&1
+    echo [OK] Configuracion previa preservada intacta.
+) else (
+    echo [INFO] No existia configuracion previa. Se conserva el archivo generado por la compilacion.
+)
 
 echo.
-echo Publicacion completada en: %output%
+echo ====================================================
+echo PROCESO FINALIZADO EXITOSAMENTE
+echo Los archivos estan en: %OUTPUT_DIR%
+echo ====================================================
+
+:final
 pause
