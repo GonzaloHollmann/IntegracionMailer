@@ -1,5 +1,8 @@
 # IntegracionMailer
 
+> 📖 **Documentación Técnica Completa:**  
+> Para una descripción técnica integral (requerimientos, reglas de negocio en SAP B1/HANA, arquitectura x64, tablas, stored procedures, parámetros de configuración y matriz de troubleshooting), consulta el documento maestro [`DOCUMENTACION_TECNICA.md`](./DOCUMENTACION_TECNICA.md) o abre directamente en Microsoft Word el archivo [`DOCUMENTACION_TECNICA.doc`](./DOCUMENTACION_TECNICA.doc).
+
 IntegracionMailer es un servicio híbrido (Servicio de Windows / Consola) desarrollado en C# (.NET Framework 4.8) encargado de automatizar la ejecución, exportación y distribución de reportes de negocio generados a partir de plantillas de SAP Crystal Reports (por ejemplo, Facturas de Deudores).
 
 El servicio consulta de manera periódica una base de datos SAP HANA para identificar documentos pendientes, los exporta mediante SAP Crystal Reports a formato PDF, los renombra dinámicamente y los envía automáticamente por correo electrónico a los destinatarios configurados.
@@ -8,7 +11,8 @@ El servicio consulta de manera periódica una base de datos SAP HANA para identi
 - **Arquitectura Dual Híbrida (x64):** Puede instalarse y ejecutarse silenciosamente como un servicio en segundo plano (Windows Service) o ejecutarse bajo demanda como aplicación de consola interactiva (usando el flag `--console`).
 - **Ventana de Ejecución:** Permite configurar los días de la semana y la franja horaria en la que el servicio debe procesar los envíos.
 - **Integración con SAP HANA:** Conexión vía ODBC (64 bits, driver `{HDBODBC}`) para recuperar los registros pendientes de la tabla `"ST_TBL_MAILER"`.
-- **Exportación con Crystal Reports:** Generación de archivos PDF a partir de plantillas `.rpt` predefinidas.
+- **Layout Dinámico desde SAP B1:** Conecta vía SAP DI API (64 bits) y descarga automáticamente el layout predeterminado vigente configurado en SAP B1 (tabla `RDOC`/`RTYP` para Facturas `OINV`), eliminando la necesidad de alojar manualmente el archivo `.rpt` en el servidor.
+- **Exportación con Crystal Reports:** Generación de archivos PDF a partir del layout predeterminado de SAP (o plantilla de respaldo).
 - **Distribución Inteligente:** Normaliza los correos electrónicos extraídos de la base de datos y envía el PDF adjunto mediante SMTP (ej. a través de Gmail).
 
 ---
@@ -19,8 +23,10 @@ Para que el proyecto compile y se ejecute correctamente (ya sea en el entorno de
 
 1. **.NET Framework 4.8** instalado.
 2. **Controlador ODBC `{HDBODBC}`** (SAP HANA 64 bits) instalado.
-3. **Librerías de SAP Crystal Reports (x64)**. 
+3. **SAP Business One DI API (x64)** instalada en el servidor / cliente.
+4. **Librerías de SAP Crystal Reports (x64)**. 
    **IMPORTANTE**: Debido a que el Runtime de Crystal Reports es pesado y específico, las DLLs no están versionadas en este repositorio Git. Debes crear una carpeta llamada `Librerias_CR` en la raíz del proyecto y colocar allí las DLLs fundamentales del motor (`CrystalDecisions.CrystalReports.Engine.dll`, `CrystalDecisions.Shared.dll`) junto con **todos los componentes de la familia ReportAppServer** (`CommLayer`, `ClientDoc`, `Controllers`, `DataDefModel`, etc.) para evitar el error `TypeInitializationException`.
+5. **Librería de SAP DI API (x64)** (`Interop.SAPbobsCOM.dll`) alojada en la carpeta `Librerias_SAP\`.
 
 ### Configuración del Entorno Local
 

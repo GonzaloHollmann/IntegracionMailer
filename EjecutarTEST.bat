@@ -21,8 +21,8 @@ if not exist "%EXE_PATH%" (
 :: Cambiar a la carpeta TEST\PUB
 cd /d "%EXE_DIR%"
 
-:: Ejecutar la aplicacion en modo interactivo
-IntegracionMailer.exe --console
+:: Ejecutar la aplicacion en modo interactivo con flag explicito de TEST
+IntegracionMailer.exe --console --test
 
 echo.
 echo ====================================================

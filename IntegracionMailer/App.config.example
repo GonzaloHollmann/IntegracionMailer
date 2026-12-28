@@ -11,8 +11,11 @@
 		<add key="database"  value="DATABASE_NAME"/>
 		<add key="usersap"   value="USER_SAP"/>
 		<add key="passsap"   value="PASS_SAP"/>
+		<add key="sldserver" value="SERVER_NAME:40000"/>
 
-		<!-- Crystal Reports-->
+		<!-- Crystal Reports (Resolución automática de Layout predeterminado desde SAP B1 OINV/INV2) -->
+		<!-- NOTA: La integración ahora consulta y descarga dinámicamente el layout predeterminado subido en SAP B1. -->
+		<!-- Las claves rptpath y rptname se conservan únicamente como respaldo/fallback de contingencia si no hubiera conexión a DI API. -->
 		<add key="rptpath" value="C:\STAR\IntegracionMailer\"/>
 		<add key="rptname" value="Factura ND NC de Venta con Resumen.rpt"/>
 
@@ -43,6 +46,8 @@
 		<add key="enviarmail" value="Y"/>
 		<add key="mailfrom" value="remitente@dominio.com"/>
 		<add key="mailpass" value="APP_PASSWORD"/>
+		<!-- Casilla de prueba para ambiente TEST (los mails de clientes se redirigen aquí al correr EjecutarTEST o base test) -->
+		<add key="mailtest" value="soporte@dominio.com"/>
 		<add key="mailsupport" value="soporte1@dominio.com,soporte2@dominio.com"/>
 		<add key="mailsupportcliente" value=""/>
 		

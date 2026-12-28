@@ -78,7 +78,9 @@ namespace IntegracionMailer
 
                     try
                     {
+                        bool isTest = args != null && args.Any(a => a.Equals("--test", StringComparison.OrdinalIgnoreCase) || a.Equals("-test", StringComparison.OrdinalIgnoreCase));
                         ServiceMailerIntegration app = new ServiceMailerIntegration();
+                        if (isTest) app.IsTestMode = true;
                         app.RunProcess(); // Aquí es donde se ejecuta tu lógica
 
                         Console.WriteLine("\n-----------------------------------------------");

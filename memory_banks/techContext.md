@@ -3,6 +3,7 @@
 **Stack Tecnológico:**
 - **Lenguaje:** C# (.NET Framework 4.8)
 - **Framework/Runtime:** Windows Services (Arquitectura x64 estricta).
+- **SAP DI API:** `Interop.SAPbobsCOM.dll` (64 bits, versión 10.0), ubicada en `Librerias_SAP\`. Se utiliza para la extracción atómica de plantillas Crystal Reports desde el BLOB `RDOC.Template`.
 
 **Dependencias e Integraciones:**
 - **Base de Datos / Backend:** SAP HANA. Conexión principal usando ODBC (64 bits) por connection string usando driver `{HDBODBC}`.
@@ -27,4 +28,4 @@ Las consultas desde C# utilizan las comillas dobles precisas (ej. `"Enviado"`) p
 - **Credenciales y DB:** `connector`, `userbase`, `passbase`, `server09`, `server10`, `database`, `usersap`, `passsap`.
 - **Rutas (Paths):** `rptpath`, `rptname` (Rutas de reportes); `logpath` (Directorio de logs); `xlspath` (Directorio de salida para PDF).
 - **Planificación temporal:** `frec` (Milisegundos), Días de la semana (`Monday`...`Sunday`), `desde` / `hasta` (Franjas horarias).
-- **Correo Electrónico:** `mailfrom`, `mailpass` (El destinatario, asunto y cuerpo ahora provienen de la BD, aunque pueden mantenerse en el config por retrocompatibilidad o defaults).
+- **Correo Electrónico:** `mailfrom`, `mailpass`, `mailtest` (Casilla receptora exclusiva de pruebas al correr en base TEST o EjecutarTEST), `enviarmail`, `mailsupport`, `mailsupportcliente`.

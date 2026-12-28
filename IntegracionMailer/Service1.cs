@@ -45,6 +45,7 @@ namespace IntegracionMailer
 
         private string mailfrom = ConfigurationManager.AppSettings.Get("mailfrom");
         private string mailpass = ConfigurationManager.AppSettings.Get("mailpass");
+        private string mailtest = ConfigurationManager.AppSettings.Get("mailtest");
         private string mailsupport = ConfigurationManager.AppSettings.Get("mailsupport");
         private string mailsupportcliente = ConfigurationManager.AppSettings.Get("mailsupportcliente");
         private string enviarmail = ConfigurationManager.AppSettings.Get("enviarmail");
@@ -63,6 +64,32 @@ namespace IntegracionMailer
         private static TimeSpan hasta = DateTime.Parse(ConfigurationManager.AppSettings.Get("hasta")).TimeOfDay;
 
         private bool process = false;
+        public bool IsTestMode { get; set; } = false;
+
+        private bool IsTestEnvironment()
+        {
+            if (IsTestMode) return true;
+
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory ?? "";
+            if (baseDir.IndexOf("\\TEST\\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                baseDir.IndexOf("/TEST/", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                baseDir.EndsWith("\\TEST", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(database))
+            {
+                string dbClean = database.Trim();
+                if (string.Equals(dbClean, "SGC_QA3", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(dbClean, "SGCQA3", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         public ServiceMailerIntegration()
         {
@@ -167,11 +194,43 @@ namespace IntegracionMailer
             }
             finally
             {
+                bool isTestEnv = IsTestEnvironment();
                 bool isMailDisabled = string.Equals(enviarmail, "N", StringComparison.OrdinalIgnoreCase);
+
+                string tagTest = isTestEnv ? "[TEST] " : "";
                 string tagModo = isMailDisabled ? " [SIMULACIÓN - enviarmail=N]" : "";
 
-                string summarySubject = $"RESUMEN: Integración Mailer ({sentOkCount} OK / {sentErrorCount} Errores){tagModo}";
-                string summaryBody = $"El proceso de Integración Mailer ha finalizado.\n\nFecha y hora de finalización: {DateTime.Now}\nMails enviados: {sentOkCount}{(isMailDisabled ? " (Simulados - sin envío a clientes)" : "")}\nMails con error: {sentErrorCount}\nTotal procesado: {sentOkCount + sentErrorCount}";
+                string summarySubject = $"{tagTest}RESUMEN: Integración Mailer ({sentOkCount} OK / {sentErrorCount} Errores){tagModo}";
+
+                string layoutInfo = SapLayoutService.LastResolvedLayoutInfo;
+                string layoutPath = !string.IsNullOrWhiteSpace(SapLayoutService.LastResolvedLayoutPath)
+                    ? SapLayoutService.LastResolvedLayoutPath
+                    : "(No resuelto)";
+
+                string summaryBody = $"El proceso de Integración Mailer ha finalizado.\n\n" +
+                                     $"Fecha y hora de finalización: {DateTime.Now}\n" +
+                                     $"Base de Datos: {database} {(isTestEnv ? "(Ambiente TEST - Protección activa)" : "(PRODUCCIÓN)")}\n" +
+                                     $"Mails enviados: {sentOkCount}{(isMailDisabled ? " (Simulados - sin envío a clientes)" : "")}\n" +
+                                     $"Mails con error: {sentErrorCount}\n" +
+                                     $"Total procesado: {sentOkCount + sentErrorCount}\n\n" +
+                                     $"INFORMACIÓN DEL LAYOUT UTILIZADO:\n" +
+                                     $"--------------------------------------------------\n" +
+                                     $"Layout SAP: {layoutInfo}\n" +
+                                     $"Archivo de plantilla: {layoutPath}\n" +
+                                     $"--------------------------------------------------";
+
+                if (isTestEnv)
+                {
+                    string targetTestMail = !string.IsNullOrWhiteSpace(mailtest) ? mailtest.Trim() : "";
+                    if (!string.IsNullOrWhiteSpace(targetTestMail))
+                    {
+                        summaryBody += $"\n\n* ATENCIÓN: Ejecutado en ambiente TEST (Base: SGC_QA3). Todos los correos reales de clientes fueron interceptados y redirigidos a mailtest: {targetTestMail}.";
+                    }
+                    else
+                    {
+                        summaryBody += "\n\n* ATENCIÓN: Ejecutado en ambiente TEST (Base: SGC_QA3). No se realizaron envíos individuales (mailtest no configurado). Se generaron los PDFs y se actualizaron los estados.";
+                    }
+                }
 
                 if (isMailDisabled)
                 {
@@ -307,12 +366,53 @@ namespace IntegracionMailer
         private void ProcessPendingRecords(List<MailRecord> records, Logger Log, ref int sentOkCount, ref int sentErrorCount, List<string> processSummary)
         {
             Exporter Expo = new Exporter();
-            Expo.SetExportPath(@rptpath, @xlspath);
-            // Si la clase Exporter tiene una propiedad Log, se la asignamos
             try { Expo.Log = Log; } catch { }
+
+            // 1. Obtener dinámicamente desde SAP el layout predeterminado vigente para OINV (INV2)
+            string rptFullPath = null;
+            try
+            {
+                rptFullPath = SapLayoutService.GetDefaultInvoiceLayout(
+                    oconn, server10, database, userbase, passbase, usersap, passsap, xlspath, Log);
+            }
+            catch (Exception exLayout)
+            {
+                Log.Write($"Error al obtener el layout predeterminado desde SAP B1: {exLayout.Message}");
+
+                // Respaldo de contingencia: si existe una plantilla física local en rptpath / rptname, se utiliza como fallback
+                string fallbackRpt = System.IO.Path.Combine(rptpath ?? "", rptname ?? "");
+                if (!string.IsNullOrWhiteSpace(rptname) && System.IO.File.Exists(fallbackRpt))
+                {
+                    Log.Write($"Se utilizará la plantilla de respaldo local configurada: {fallbackRpt}");
+                    rptFullPath = fallbackRpt;
+                }
+                else
+                {
+                    throw;
+                }
+            }
+
+            Expo.SetLayoutFullPath(rptFullPath);
+            Expo.SetExportPdfPath(@xlspath);
 
             Mailer Mail = new Mailer();
             Mail.SetMailerPath(@xlspath);
+
+            bool isTest = IsTestEnvironment();
+            string targetTestMail = !string.IsNullOrWhiteSpace(mailtest) ? mailtest.Trim() : "";
+
+            if (isTest)
+            {
+                Log.Write(">>> ATENCIÓN: AMBIENTE TEST DETECTADO (Base: SGC_QA3 o ejecución TEST).");
+                if (!string.IsNullOrWhiteSpace(targetTestMail))
+                {
+                    Log.Write($">>> PROTECCIÓN ANTI-ENVÍO ACTIVA: Todos los correos reales de clientes serán interceptados y redirigidos a mailtest: '{targetTestMail}'.");
+                }
+                else
+                {
+                    Log.Write(">>> PROTECCIÓN ANTI-ENVÍO ACTIVA: mailtest no configurado. Se generarán los PDFs y se simulará el envío sin emitir correos individuales a nadie.");
+                }
+            }
 
             foreach (var record in records)
             {
@@ -322,17 +422,52 @@ namespace IntegracionMailer
                     record.FileName = Exporter.SanitizeFileName(record.FileName);
                     if (!record.FileName.ToLower().EndsWith(".pdf")) record.FileName += ".pdf";
 
-                    Expo.SetExportName(@rptname, record.FileName);
+                    Expo.SetExportFileName(record.FileName);
                     Expo.GeneraExport(@server10, database, userbase, passbase, record.ObjType, record.DocEntry.ToString());
 
                     if (Expo.RetVal != 0) throw new Exception("Error Crystal: " + Expo.RetStr);
 
-                    bool isMailDisabled = string.Equals(enviarmail, "N", StringComparison.OrdinalIgnoreCase);
+                    // Blindaje de seguridad en ambiente TEST:
+                    // Si estamos en base test o modo test, el mail real del cliente NUNCA debe ser tenido en cuenta para el envío.
+                    string mailOriginal = record.MailTo;
+                    if (isTest)
+                    {
+                        if (!string.IsNullOrWhiteSpace(targetTestMail))
+                        {
+                            record.MailTo = targetTestMail;
+                            if (!string.IsNullOrWhiteSpace(mailOriginal))
+                            {
+                                Log.Write($"[PROTECCIÓN TEST] ID {record.ID} ({record.CardName}): Correo real de cliente '{mailOriginal}' omitido. Redirigido a mailtest: '{targetTestMail}'.");
+                            }
 
-                    if (isMailDisabled)
+                            if (!record.Subject.StartsWith("[TEST", StringComparison.OrdinalIgnoreCase))
+                            {
+                                record.Subject = $"[TEST / SIMULACIÓN] {record.Subject}";
+                            }
+
+                            record.Body = $"*** MENSAJE DE SIMULACIÓN / TEST (Base: {database}) ***\n" +
+                                          $"Destinatario original en SAP: {mailOriginal} | Cliente: [{record.CardCode}] {record.CardName}\n" +
+                                          $"Este mensaje fue generado en pruebas internas y redirigido a mailtest: {targetTestMail}.\n" +
+                                          $"----------------------------------------------------------------------\n\n" +
+                                          record.Body;
+                        }
+                        else
+                        {
+                            if (!string.IsNullOrWhiteSpace(mailOriginal))
+                            {
+                                Log.Write($"[PROTECCIÓN TEST] ID {record.ID} ({record.CardName}): Correo real de cliente '{mailOriginal}' omitido. mailtest no configurado (envío individual omitido).");
+                            }
+                        }
+                    }
+
+                    bool isMailDisabled = string.Equals(enviarmail, "N", StringComparison.OrdinalIgnoreCase);
+                    bool shouldSkipIndividualSend = isMailDisabled || (isTest && string.IsNullOrWhiteSpace(targetTestMail));
+
+                    if (shouldSkipIndividualSend)
                     {
                         UpdateRecordStatus(record, true, "Enviado OK", Log);
-                        Log.Write($"Enviando ID {record.ID} (DocEntry {record.DocEntry}), Envío Nro {record.EnvioNro}: OK (Simulado, enviarmail=N).");
+                        string motivoSimulacion = isMailDisabled ? "enviarmail=N" : "TEST sin mailtest configurado";
+                        Log.Write($"Enviando ID {record.ID} (DocEntry {record.DocEntry}), Envío Nro {record.EnvioNro}: OK (Simulado, {motivoSimulacion}).");
                         sentOkCount++;
                     }
                     else
@@ -342,7 +477,8 @@ namespace IntegracionMailer
                         if (Mail.RetVal == 0)
                         {
                             UpdateRecordStatus(record, true, "Enviado OK", Log);
-                            Log.Write($"Enviando ID {record.ID} (DocEntry {record.DocEntry}), Envío Nro {record.EnvioNro}: OK.");
+                            string tagDestLog = isTest ? $" [TEST -> {targetTestMail}]" : "";
+                            Log.Write($"Enviando ID {record.ID} (DocEntry {record.DocEntry}), Envío Nro {record.EnvioNro}: OK{tagDestLog}.");
                             sentOkCount++;
                         }
                         else

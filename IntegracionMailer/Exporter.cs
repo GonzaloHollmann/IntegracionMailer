@@ -17,6 +17,7 @@ namespace IntegracionMailer
 
         // *** Propiedades
         public Logger Log { get; set; }
+        public string RptFullPath { get; set; }
         private string ExportPath { get; set; }
         private string CrystalPath { get; set; }
         private string CrystalName { get; set; }
@@ -35,6 +36,9 @@ namespace IntegracionMailer
             return fileName.Trim();
         }
 
+        public void SetLayoutFullPath(string fullPath) { RptFullPath = fullPath; }
+        public void SetExportPdfPath(string pdfPath) { ExportPath = pdfPath; }
+        public void SetExportFileName(string fileName) { ExportName = SanitizeFileName(fileName); }
         public void SetExportPath(string RPTPath, string PDFPath) { CrystalPath = RPTPath; ExportPath = PDFPath; }
         public void SetExportName(string RPTName, string FileName) { ExportName = SanitizeFileName(FileName); CrystalName = RPTName; }
 
@@ -51,7 +55,15 @@ namespace IntegracionMailer
                 string safeExportName = SanitizeFileName(ExportName);
                 if (!safeExportName.ToLower().EndsWith(".pdf")) safeExportName += ".pdf";
 
-                string rpt = Path.Combine(CrystalPath, CrystalName);
+                string rpt = !string.IsNullOrWhiteSpace(RptFullPath)
+                    ? RptFullPath
+                    : Path.Combine(CrystalPath ?? "", CrystalName ?? "");
+
+                if (!File.Exists(rpt))
+                {
+                    throw new FileNotFoundException($"No se encontro la plantilla Crystal Reports en: {rpt}");
+                }
+
                 string pdfname = Path.Combine(ExportPath, safeExportName);
 
                 // Asegurar carpeta de salida

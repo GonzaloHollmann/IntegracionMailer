@@ -21,6 +21,11 @@
 - [x] Creación de `PublicarTEST.bat` y `EjecutarTEST.bat` para despliegue y pruebas en `C:\STAR\IntegracionMailer\TEST\PUB`.
 - [x] Protección de `IntegracionMailer.exe.config` en `Publicar.bat` y `PublicarTEST.bat` mediante respaldo y restauración automática.
 - [x] Implementación del flag `enviarmail` ('Y' / 'N'): simulación completa sin envío real a clientes y envío de resumen exclusivo a `mailsupport` cuando `enviarmail == "N"`.
+- [x] Elaboración de la Documentación Técnica Integral (`DOCUMENTACION_TECNICA.md` y `DOCUMENTACION_TECNICA.doc` compatible directamente con Microsoft Word), abarcando requerimientos, reglas de negocio, prerrequisitos de plataforma x64, arquitectura del sistema, tablas y stored procedures de SAP HANA, diccionario de configuración y matriz de troubleshooting.
+- [x] Implementación de resolución dinámica del layout predeterminado de SAP Business One (`SapLayoutService.cs`): descarga atómica vía DI API (`RDOC.Template` / `RTYP.DEFLT_REP`), eliminando el reporte estático en la raíz y optimizando con caché para máxima velocidad mensual.
+- [x] Adaptación de `Exporter.cs` y `Service1.cs` para consumir la ruta de layout dinámica manteniendo intacto el nombramiento y el envío de correos.
+- [x] Extracción directa por ODBC de la plantilla Crystal Reports (`RDOC.Template`), eliminando dependencia obligatoria de DI API y errores de autenticación `-132`.
+- [x] Doble validación de seguridad para ambiente TEST (`SGC_QA3` / `--test`): intercepción automática de correos reales hacia `gonzalo.hollmann@startechnology.com.ar`, marcado en asunto `[TEST / SIMULACIÓN]` e inclusión de detalle del layout en el mail de resumen final.
 
 ## Próximos Pasos y Consideraciones
 - Despliegue en servidor productivo o pruebas en ambiente de staging.

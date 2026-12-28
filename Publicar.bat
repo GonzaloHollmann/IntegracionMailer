@@ -43,8 +43,16 @@ if not defined MSBUILD_PATH (
     )
 )
 
+:: 1.3 Intento con dotnet msbuild (si está disponible el SDK de .NET)
 if not defined MSBUILD_PATH (
-    echo [ERROR] No se encontro MSBuild.exe. Por favor, asegurese de tener instalado Visual Studio o Build Tools.
+    where dotnet >nul 2>&1
+    if !errorlevel! equ 0 (
+        set "MSBUILD_PATH=dotnet msbuild"
+    )
+)
+
+if not defined MSBUILD_PATH (
+    echo [ERROR] No se encontro MSBuild.exe ni dotnet msbuild. Por favor, asegurese de tener instalado Visual Studio, Build Tools o el SDK de .NET.
     goto :final
 )
 
