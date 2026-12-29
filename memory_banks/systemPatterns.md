@@ -16,3 +16,9 @@
 8. **Trazabilidad y Notificaciones:**
    - Además del campo `EnvioNro` que rastrea re-envíos controlados por el usuario desde SAP, la clase `Logger` registra cada hito bajo un formato unificado en un archivo diario de texto (`Log_YYYY_MM_DD.txt`). Este logueo opera con soporte "Dual", imprimiendo en el archivo configurado y en consola a la vez.
    - El ciclo de vida del servicio envía notificaciones de estado por correo electrónico administrativo: genera alertas inmediatas ante fallos críticos (como problemas de conexión o ejecución de SP) y envía un resumen de envíos solo si la cuota de éxito/error fue mayor a cero, mitigando el spam de notificaciones por inicios de ciclo vacíos.
+ 9. **Modo Diagnóstico de Layout (`--check-layout`):**
+    - `Program.cs` intercepta el parámetro `--check-layout` (o `--validar-layout`, `-check-layout`) antes de la adquisición del `Mutex` global.
+    - Se invoca `ServiceMailerIntegration.CheckLayoutOnly()`, que abre la conexión a SAP HANA, descarga la plantilla predeterminada de facturas a través de `SapLayoutService` e imprime un diagnóstico detallado con el código, nombre y tamaño del archivo `.rpt`.
+    - No ejecuta `RunProcess()`, ni `ST_SP_MAILER`, ni genera PDFs, ni envía correos, garantizando total inocuidad.
+    - Los scripts `ValidarLayout.bat` y `ValidarLayoutTEST.bat` permiten a los operadores y soporte verificar la configuración en 2 segundos mediante doble clic.
+

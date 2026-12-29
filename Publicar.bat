@@ -43,7 +43,14 @@ if not defined MSBUILD_PATH (
     )
 )
 
-:: 1.3 Intento con dotnet msbuild (si está disponible el SDK de .NET)
+:: 1.3 Respaldo con MSBuild nativo del .NET Framework 64-bit (siempre presente en Windows)
+if not defined MSBUILD_PATH (
+    if exist "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe" (
+        set "MSBUILD_PATH=C:\Windows\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe"
+    )
+)
+
+:: 1.4 Intento con dotnet msbuild (si está disponible el SDK de .NET)
 if not defined MSBUILD_PATH (
     where dotnet >nul 2>&1
     if !errorlevel! equ 0 (
@@ -95,6 +102,11 @@ if "!HAD_CONFIG!"=="1" if exist "%CONFIG_BACKUP%" (
 ) else (
     echo [INFO] No existia configuracion previa. Se conserva el archivo generado por la compilacion.
 )
+
+:: 5. Copiar scripts auxiliares a la carpeta de publicacion
+echo [INFO] Copiando scripts de ejecucion y validacion...
+if exist "%~dp0ValidarLayout.bat" copy /y "%~dp0ValidarLayout.bat" "%OUTPUT_DIR%\" >nul
+if exist "%~dp0Ejecutar.bat" copy /y "%~dp0Ejecutar.bat" "%OUTPUT_DIR%\" >nul
 
 echo.
 echo ====================================================

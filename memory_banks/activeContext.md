@@ -37,3 +37,8 @@
     - **Intercepción Total de Destinatarios:** Si se detecta un correo de cliente real en SAP, se descarta para el envío y se sustituye obligatoriamente por la casilla configurada en `mailtest`. Si `mailtest` se deja vacío, no se envía ningún correo individual a nadie (simulación completa de envío con generación de PDF y marcado en BD), y solo se envía el correo de resumen final a `mailsupport`.
     - **Asuntos y Cuerpos de Prueba:** Se prefijan con `[TEST / SIMULACIÓN]` y se inserta un banner aclaratorio en el cuerpo del correo.
     - **Mail de Resumen:** Prefijado con `[TEST]` e incorpora el bloque con el nombre, código y ruta en disco del layout de Crystal Reports utilizado (`LastResolvedLayoutInfo`).
+40 | 29. Se implementó el modo de diagnóstico previo y validación de layout en vivo (`--check-layout` / `--validar-layout`):
+41 |     - **Operación Segura:** Permite a Soporte o al usuario ejecutar `ValidarLayout.bat` (o `ValidarLayoutTEST.bat`) para verificar de antemano el layout exacto que resolverá la integración.
+42 |     - **Aislamiento Total:** Conecta a SAP HANA vía ODBC y ejecuta la misma rutina de `SapLayoutService.GetDefaultInvoiceLayout`, descargando la plantilla a `LayoutCache/` y reportando el código de layout, nombre descriptivo, tamaño en bytes y origen. Finaliza inmediatamente sin ejecutar el Stored Procedure `ST_SP_MAILER`, sin consultar la tabla `ST_TBL_MAILER`, sin modificar `OINV` y sin enviar ningún correo electrónico.
+43 |     - **Concurrencia con Servicio:** Se evalúa antes de la adquisición del `Mutex` global para posibilitar validaciones manuales en simultáneo mientras el servicio de Windows se encuentra instalado o ejecutándose en segundo plano.
+

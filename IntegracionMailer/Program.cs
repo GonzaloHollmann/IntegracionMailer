@@ -17,6 +17,33 @@ namespace IntegracionMailer
 
         static void Main(string[] args)
         {
+            // Modo de verificación rápida de Layout (diagnóstico seguro: sin procesar facturas ni bloquear con Mutex)
+            bool isCheckLayout = args != null && args.Any(a =>
+                a.Equals("--check-layout", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("-check-layout", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("--validar-layout", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("-validar-layout", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("--check", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("-check", StringComparison.OrdinalIgnoreCase));
+
+            if (isCheckLayout)
+            {
+                try
+                {
+                    bool isTest = args != null && args.Any(a => a.Equals("--test", StringComparison.OrdinalIgnoreCase) || a.Equals("-test", StringComparison.OrdinalIgnoreCase));
+                    ServiceMailerIntegration app = new ServiceMailerIntegration();
+                    if (isTest) app.IsTestMode = true;
+                    bool ok = app.CheckLayoutOnly();
+                    Environment.ExitCode = ok ? 0 : 1;
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("\n[ERROR CRÍTICO EN VERIFICACIÓN]: " + ex.Message);
+                    Environment.ExitCode = 1;
+                }
+                return;
+            }
+
             bool hasHandle = false;
             Mutex mutex = null;
 

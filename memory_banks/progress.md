@@ -26,6 +26,8 @@
 - [x] Adaptación de `Exporter.cs` y `Service1.cs` para consumir la ruta de layout dinámica manteniendo intacto el nombramiento y el envío de correos.
 - [x] Extracción directa por ODBC de la plantilla Crystal Reports (`RDOC.Template`), eliminando dependencia obligatoria de DI API y errores de autenticación `-132`.
 - [x] Doble validación de seguridad para ambiente TEST (`SGC_QA3` / `--test`): intercepción automática de correos reales hacia `gonzalo.hollmann@startechnology.com.ar`, marcado en asunto `[TEST / SIMULACIÓN]` e inclusión de detalle del layout en el mail de resumen final.
+- [x] Implementación del modo de verificación previa de Layout (`ValidarLayout.bat` / `ValidarLayoutTEST.bat` / flag `--check-layout`): consulta aislada y en vivo a SAP HANA del layout predeterminado de facturas, validando el `.rpt` descargado a caché y presentando diagnóstico sin procesar ni enviar correos.
+
 
 ## Próximos Pasos y Consideraciones
 - Despliegue en servidor productivo o pruebas en ambiente de staging.

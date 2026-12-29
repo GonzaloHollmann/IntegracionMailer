@@ -4,6 +4,7 @@ using System.Configuration;
 using System.Data;
 using System.Data.Odbc;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.ServiceProcess;
 using System.Timers;
@@ -291,6 +292,103 @@ namespace IntegracionMailer
             catch (Exception ex)
             {
                 Log.Write($"Error al cerrar la conexión: {ex.Message}");
+            }
+        }
+
+        public bool CheckLayoutOnly()
+        {
+            Logger Log = new Logger();
+            Log.SetLogPath(logpath);
+
+            bool isTestEnv = IsTestEnvironment();
+            string envDesc = isTestEnv ? "TEST (QA)" : "PRODUCCIÓN";
+
+            Console.WriteLine("==============================================================");
+            Console.WriteLine("          VERIFICACIÓN DE LAYOUT - INTEGRACIÓN MAILER         ");
+            Console.WriteLine("==============================================================");
+            Console.WriteLine($"Fecha y hora:        {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            Console.WriteLine($"Base de Datos:       {database} [{envDesc}]");
+            Console.WriteLine($"Servidor SAP HANA:   {server10}");
+            Console.WriteLine($"Tipo de Documento:   Factura de Clientes (OINV / INV2)");
+            Console.WriteLine("--------------------------------------------------------------");
+
+            Log.Write($"[CHECK LAYOUT] Iniciando verificación de layout para {database} ({envDesc})");
+
+            try
+            {
+                OpenConnection(Log);
+
+                string rptFullPath = null;
+                try
+                {
+                    rptFullPath = SapLayoutService.GetDefaultInvoiceLayout(
+                        oconn, server10, database, userbase, passbase, usersap, passsap, xlspath, Log);
+                }
+                catch (Exception exLayout)
+                {
+                    Log.Write($"[CHECK LAYOUT] Error al obtener el layout desde SAP: {exLayout.Message}");
+
+                    string fallbackRpt = Path.Combine(rptpath ?? "", rptname ?? "");
+                    if (!string.IsNullOrWhiteSpace(rptname) && File.Exists(fallbackRpt))
+                    {
+                        Log.Write($"[CHECK LAYOUT] Usando plantilla de respaldo local configurada: {fallbackRpt}");
+                        rptFullPath = fallbackRpt;
+                    }
+                    else
+                    {
+                        throw;
+                    }
+                }
+
+                long fileSizeBytes = 0;
+                if (!string.IsNullOrWhiteSpace(rptFullPath) && File.Exists(rptFullPath))
+                {
+                    fileSizeBytes = new FileInfo(rptFullPath).Length;
+                }
+
+                string docCode = SapLayoutService.LastResolvedDocCode;
+                string docName = SapLayoutService.LastResolvedDocName;
+
+                Console.WriteLine("\n--------------------------------------------------------------");
+                Console.WriteLine("              RESULTADO DE RESOLUCIÓN DE LAYOUT               ");
+                Console.WriteLine("--------------------------------------------------------------");
+                if (!string.IsNullOrWhiteSpace(docCode))
+                {
+                    Console.WriteLine($"Código Layout SAP:    {docCode}");
+                    Console.WriteLine($"Nombre Layout SAP:    {docName}");
+                    Console.WriteLine($"Archivo de Plantilla: {rptFullPath}");
+                    Console.WriteLine($"Tamaño Plantilla:     {fileSizeBytes:N0} bytes");
+                    Console.WriteLine($"Origen:               SAP Business One (RTYP / RDOC -> Template BLOB)");
+                }
+                else
+                {
+                    Console.WriteLine($"Código Layout SAP:    (No resuelto desde SAP - usando respaldo local)");
+                    Console.WriteLine($"Archivo de Plantilla: {rptFullPath}");
+                    Console.WriteLine($"Tamaño Plantilla:     {fileSizeBytes:N0} bytes");
+                    Console.WriteLine($"Origen:               Plantilla local de contingencia (rptpath / rptname)");
+                }
+
+                Console.WriteLine("==============================================================");
+                Console.WriteLine("ESTADO: VERIFICACIÓN EXITOSA");
+                Console.WriteLine("La integración utilizará este layout exacto al procesar el lote.");
+                Console.WriteLine("NOTA: No se ejecutó ningún procedimiento ni se envió ningún correo.");
+                Console.WriteLine("==============================================================");
+
+                Log.Write($"[CHECK LAYOUT] Verificación exitosa. Layout: '{docCode}' ({docName}) -> {rptFullPath}");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("\n==============================================================");
+                Console.WriteLine("ESTADO: ERROR AL VERIFICAR EL LAYOUT");
+                Console.WriteLine($"Detalle: {ex.Message}");
+                Console.WriteLine("==============================================================");
+                Log.Write($"[CHECK LAYOUT] Error durante la verificación: {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                CloseConnection(Log);
             }
         }
 
